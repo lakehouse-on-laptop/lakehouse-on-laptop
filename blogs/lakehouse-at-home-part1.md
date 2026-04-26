@@ -93,8 +93,156 @@ helm repo add ozone https://apache.github.io/ozone-helm-charts/
 helm repo update
 ```
 
+Minimal `ozone-values.yaml` file:
+
+```yaml
+scm:
+  replicaCount: 1
+
+om:
+  replicaCount: 1
+
+datanode:
+  replicaCount: 3
+
+s3g:
+  replicaCount: 1
+
+tls:
+  enabled: false
+```
+
+Now install Ozone using Helm with the minimal values file:
+
+```bash
+helm install ozone ozone/ozone \
+  --namespace ozone \
+  --create-namespace \
+  --values ozone-values.yaml \
+  --wait --timeout 5m
+```
+
+This command installs Ozone into the `ozone` namespace using our minimal local config and waits until the pods are ready. This brings up Ozone’s core services plus the S3 Gateway, which Polaris and Trino use later.
+
+#### Create a bucket via the S3 API
+Make sure the port-forward is running in a separate terminal:
+```bash
+kubectl port-forward -n ozone svc/ozone-s3g-rest 9878:9878
+```
+
+We access the Ozone S3 Gateway locally through port-forwarding and reuse the same placeholder credentials (`testuser` / `testpassword`) for Ozone, Polaris, and Trino.
+
+Create the bucket:
+```bash
+AWS_ACCESS_KEY_ID=testuser AWS_SECRET_ACCESS_KEY=testpassword \
+  aws s3 mb s3://warehouse --endpoint-url http://localhost:9878
+```
+
+Verify it was created:
+```bash
+AWS_ACCESS_KEY_ID=testuser AWS_SECRET_ACCESS_KEY=testpassword \
+  aws s3 ls --endpoint-url http://localhost:9878
+```
+
+Because we’re running Ozone without security (ozone.security.enabled=false), the S3 Gateway accepts any access key and secret key. There is no credential validation.
+
+We’ll use these placeholder values consistently in both Polaris and Trino:
+```bash
+OZONE_ACCESS_KEY=testuser
+OZONE_SECRET_KEY=testpassword
+```
 
 ### Step 3 — Install Apache Polaris 
+
+#### Add the Helm repo and install
+```bash
+helm repo add polaris https://downloads.apache.org/polaris/helm-chart
+helm repo update
+```
+
+Minimal `polaris-values.yaml` file:
+```yaml
+persistence:
+  type: in-memory
+
+extraEnv:
+  - name: POLARIS_BOOTSTRAP_CREDENTIALS
+    value: "POLARIS,root,polaris-secret"
+  - name: AWS_ACCESS_KEY_ID
+    valueFrom:
+      secretKeyRef:
+        name: polaris-ozone-secret
+        key: access-key
+  - name: AWS_SECRET_ACCESS_KEY
+    valueFrom:
+      secretKeyRef:
+        name: polaris-ozone-secret
+        key: secret-key
+  - name: AWS_REGION
+    value: "us-east-1"
+```
+
+`POLARIS_BOOTSTRAP_CREDENTIALS` creates the initial Polaris root principal so we can authenticate and call the management APIs. The `AWS_*` values are the same placeholder Ozone credentials we used for the bucket, and Polaris uses them to write Iceberg metadata to Ozone.
+
+Create the secret before installing Polaris:
+```bash
+kubectl create namespace polaris --dry-run=client -o yaml | kubectl apply -f -
+kubectl create secret generic polaris-ozone-secret \
+  --namespace polaris \
+  --from-literal=access-key=testuser \
+  --from-literal=secret-key=testpassword
+```
+
+We create the secret first because Polaris reads these Ozone credentials from the Kubernetes secret during startup.
+```bash
+helm upgrade --install polaris polaris/polaris \
+  --namespace polaris \
+  --create-namespace \
+  --values polaris-values.yaml \
+  --version 1.3.0-incubating \
+  --wait --timeout 3m
+```
+
+Verify:
+```bash
+kubectl get pods -n polaris
+```
+
+Apply an Ingress so Polaris is reachable at http://polaris.127.0.0.1.nip.io:8080:
+
+The Ingress sends requests for `polaris.127.0.0.1.nip.io` to the Polaris service inside the cluster, and `nip.io` points that name to `127.0.0.1` automatically.
+
+```yaml
+# polaris-ingress.yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: polaris
+  namespace: polaris
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+spec:
+  rules:
+    - host: polaris.127.0.0.1.nip.io
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: polaris
+                port:
+                  number: 8181
+```
+
+```bash
+kubectl apply -f polaris-ingress.yaml
+```
+
+Verify it’s up:
+```bash
+curl http://polaris.127.0.0.1.nip.io:8080/api/catalog/v1/config
+```
 
 ### Step 4 — Install Trino
 

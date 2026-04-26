@@ -1,9 +1,13 @@
 # polaris-values.yaml
 
-# Use in-memory persistence (good enough for local dev; loses state on pod restart)
+# Minimal Polaris config for local development
+# In-memory storage is enough here and resets on pod restart
 persistence:
   type: in-memory
 
+# extraEnv configures how Polaris boots and talks to Ozone
+# - POLARIS_BOOTSTRAP_CREDENTIALS (format: realm,clientId,clientSecret) creates the initial root principal
+# - AWS_* gives Polaris the static Ozone credentials used to write metadata
 extraEnv:
   - name: POLARIS_BOOTSTRAP_CREDENTIALS
     value: "POLARIS,root,polaris-secret"

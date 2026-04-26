@@ -1,16 +1,28 @@
 # ozone-values.yaml
+# Minimal configuration for local Ozone development
+# All components run with single/minimal replicas to reduce resource usage
+
+# SCM (Storage Container Manager): Manages namespace & container lifecycle
+# Single replica is fine for local dev (use 3+ for production HA)
 scm:
   replicaCount: 1
 
+# OM (Ozone Manager): Handles S3 bucket operations & metadata
+# Single replica for local dev (use 3+ for production HA)
 om:
   replicaCount: 1
 
+# DataNodes: Store actual data blocks
+# Minimum 3 replicas required for Ozone's block placement policy
 datanode:
-  replicaCount: 3   # minimum for block placement
+  replicaCount: 3
 
+# S3 Gateway: Exposes S3-compatible API that Polaris & Trino use
+# Single replica sufficient for local dev
 s3g:
   replicaCount: 1
 
-# Disable TLS for local dev
+# Disable TLS for local development (reduces complexity)
+# Production: Enable TLS and Kerberos/LDAP authentication
 tls:
   enabled: false

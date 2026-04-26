@@ -41,7 +41,7 @@ additionalCatalogs:
     iceberg.rest-catalog.warehouse=ozone_catalog
     iceberg.rest-catalog.security=OAUTH2
     # For local dev: credential shorthand (clientId:clientSecret)
-    iceberg.rest-catalog.oauth2.credential=576f8d68260ce0c4:fb807723b65784cade0c75b7d0ff6dcf
+    iceberg.rest-catalog.oauth2.credential=<TRINO_CLIENT_ID>:<TRINO_CLIENT_SECRET>
     iceberg.rest-catalog.oauth2.server-uri=http://polaris.polaris.svc.cluster.local:8181/api/catalog/v1/oauth/tokens
     iceberg.rest-catalog.oauth2.scope=PRINCIPAL_ROLE:ALL
     fs.native-s3.enabled=true
