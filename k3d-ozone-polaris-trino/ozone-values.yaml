@@ -1,0 +1,16 @@
+# ozone-values.yaml
+scm:
+  replicaCount: 1
+
+om:
+  replicaCount: 1
+
+datanode:
+  replicaCount: 3   # minimum for block placement
+
+s3g:
+  replicaCount: 1
+
+# Disable TLS for local dev
+tls:
+  enabled: false

@@ -1,0 +1,21 @@
+# polaris-values.yaml
+
+# Use in-memory persistence (good enough for local dev; loses state on pod restart)
+persistence:
+  type: in-memory
+
+extraEnv:
+  - name: POLARIS_BOOTSTRAP_CREDENTIALS
+    value: "POLARIS,root,polaris-secret"
+  - name: AWS_ACCESS_KEY_ID
+    valueFrom:
+      secretKeyRef:
+        name: polaris-ozone-secret
+        key: access-key
+  - name: AWS_SECRET_ACCESS_KEY
+    valueFrom:
+      secretKeyRef:
+        name: polaris-ozone-secret
+        key: secret-key
+  - name: AWS_REGION
+    value: "us-east-1"

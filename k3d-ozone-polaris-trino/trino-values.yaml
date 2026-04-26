@@ -1,0 +1,52 @@
+# trino-values.yaml
+
+image:
+  tag: "480"   # latest stable version at time of writing
+
+server:
+  workers: 1   # single worker is enough for local dev
+
+# Allow Traefik's X-Forwarded-For headers (required when running behind an ingress proxy)
+additionalConfigProperties:
+  - http-server.process-forwarded=true
+
+coordinator:
+  resources:
+    requests:
+      memory: "1Gi"
+      cpu: "500m"
+    limits:
+      memory: "2Gi"
+      cpu: "1"
+
+worker:
+  resources:
+    requests:
+      memory: "2Gi"
+      cpu: "500m"
+    limits:
+      memory: "4Gi"
+      cpu: "1"
+
+service:
+  type: ClusterIP
+  port: 8080
+
+# Define the Iceberg catalog backed by Polaris
+additionalCatalogs:
+  lakehouse: |
+    connector.name=iceberg
+    iceberg.catalog.type=rest
+    iceberg.rest-catalog.uri=http://polaris.polaris.svc.cluster.local:8181/api/catalog
+    iceberg.rest-catalog.warehouse=ozone_catalog
+    iceberg.rest-catalog.security=OAUTH2
+    # For local dev: credential shorthand (clientId:clientSecret)
+    iceberg.rest-catalog.oauth2.credential=576f8d68260ce0c4:fb807723b65784cade0c75b7d0ff6dcf
+    iceberg.rest-catalog.oauth2.server-uri=http://polaris.polaris.svc.cluster.local:8181/api/catalog/v1/oauth/tokens
+    iceberg.rest-catalog.oauth2.scope=PRINCIPAL_ROLE:ALL
+    fs.native-s3.enabled=true
+    s3.endpoint=http://ozone-s3g-rest.ozone.svc.cluster.local:9878
+    s3.path-style-access=true
+    s3.aws-access-key=testuser
+    s3.aws-secret-key=testpassword
+    s3.region=us-east-1
